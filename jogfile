@@ -1,3 +1,6 @@
+test
+  cargo test && cargo +1.85.0 check --lib
+
 setup-benches
   dir="benches/data"
   rm -rf "${dir}"
