@@ -263,26 +263,27 @@ impl<'de> Deserializer<'de> {
         start: usize,
         mut offset: usize,
     ) -> Result<NumberResult> {
-        while let Some((o, c)) = self.peek()
-            && matches!(c, '+' | '-' | '.' | 'e' | 'E' | '0'..='9')
+        while let Some((o, _)) = self
+            .peek()
+            .filter(|(_, c)| matches!(c, '+' | '-' | '.' | 'e' | 'E' | '0'..='9'))
         {
             self.next();
             offset = o;
         }
 
-        Ok(
-            if !neg && let Ok(u) = self.input[start..=offset].parse::<u128>() {
-                NumberResult::U128(u)
-            } else if neg && let Ok(i) = self.input[start..=offset].parse::<i128>() {
-                NumberResult::I128(i)
-            } else {
-                NumberResult::F64(
-                    self.input[start..=offset]
-                        .parse::<f64>()
-                        .map_err(|err| self.custom_err_at(start, err))?,
-                )
-            },
-        )
+        let text = &self.input[start..=offset];
+        let integer = if neg {
+            text.parse().ok().map(NumberResult::I128)
+        } else {
+            text.parse().ok().map(NumberResult::U128)
+        };
+        match integer {
+            Some(n) => Ok(n),
+            None => text
+                .parse()
+                .map(NumberResult::F64)
+                .map_err(|err| self.custom_err_at(start, err)),
+        }
     }
 
     fn parse_hex_number(&mut self, neg: bool, start: usize) -> Result<NumberResult> {
@@ -292,9 +293,7 @@ impl<'de> Deserializer<'de> {
         }
         let mut n = u128::from(c.to_digit(16).expect("c is ascii hexdigit"));
 
-        while let Some((offset, c)) = self.peek()
-            && c.is_ascii_hexdigit()
-        {
+        while let Some((offset, c)) = self.peek().filter(|(_, c)| c.is_ascii_hexdigit()) {
             self.next();
             n = n
                 .checked_mul(16)

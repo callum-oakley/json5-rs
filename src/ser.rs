@@ -490,10 +490,11 @@ impl<W: Write> serde::ser::Serializer for MapKey<'_, W> {
 
     fn serialize_str(self, v: &str) -> Result<Self::Ok> {
         let mut chars = v.chars();
-        if let Some(first) = chars.next()
-            && crate::char::is_json5_identifier_start(first)
-            && chars.all(crate::char::is_json5_identifier)
-        {
+        let bare = chars
+            .next()
+            .is_some_and(crate::char::is_json5_identifier_start)
+            && chars.all(crate::char::is_json5_identifier);
+        if bare {
             write!(self.ser.w, "{v}")?;
         } else {
             self.ser.serialize_str(v)?;
